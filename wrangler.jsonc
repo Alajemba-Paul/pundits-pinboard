@@ -15,5 +15,11 @@
       "database_name": "paul-guestbook",
       "database_id": "793bd1a7-0560-47e6-9be7-a8d48940ba6c"
     }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "remote": true
+    }
   ]
 }

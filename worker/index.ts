@@ -1,8 +1,12 @@
-/// Cloudflare Worker entry for Workers Static Assets + D1 API routes.
-/// Routes /api/guestbook and /api/puzzle-scores to functions/api/, applies
-/// production-only CORS allowlisting + OPTIONS preflight handling, and attaches
+/// Cloudflare Worker entry for Workers Static Assets + D1/Email API routes.
+/// Routes /api/guestbook, /api/puzzle-scores, and /api/contact to functions/api/,
+/// applies production-only CORS allowlisting + OPTIONS preflight handling, and attaches
 /// Content-Security-Policy & standard security headers to every response.
 
+import {
+  onRequestPost as postContact,
+  type SendEmailBinding,
+} from '../functions/api/contact';
 import {
   onRequestGet as getGuestbook,
   onRequestPost as postGuestbook,
@@ -37,6 +41,7 @@ interface Fetcher {
 export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
+  EMAIL: SendEmailBinding;
 }
 
 function methodNotAllowed(allow: string, extraHeaders: Record<string, string>): Response {
@@ -63,12 +68,13 @@ function forbiddenOrigin(): Response {
 async function handleApiRoute(
   request: Request,
   env: Env,
-  getHandler: (ctx: { request: Request; env: Env }) => Promise<Response>,
+  getHandler: ((ctx: { request: Request; env: Env }) => Promise<Response>) | null,
   postHandler: (ctx: { request: Request; env: Env }) => Promise<Response>,
 ): Promise<Response> {
   const method = request.method.toUpperCase();
   const originOk = isOriginAllowed(request);
   const corsHeaders = getCorsHeaders(request);
+  const allowHeader = getHandler ? 'GET, POST, OPTIONS' : 'POST, OPTIONS';
 
   if (method === 'OPTIONS') {
     if (!originOk) return forbiddenOrigin();
@@ -80,12 +86,12 @@ async function handleApiRoute(
   }
 
   let response: Response;
-  if (method === 'GET') {
+  if (method === 'GET' && getHandler) {
     response = await getHandler({ request, env });
   } else if (method === 'POST') {
     response = await postHandler({ request, env });
   } else {
-    response = methodNotAllowed('GET, POST, OPTIONS', corsHeaders);
+    response = methodNotAllowed(allowHeader, corsHeaders);
   }
 
   // Only emit Access-Control-Allow-Origin for allowlisted origins; always include Vary: Origin.
@@ -103,6 +109,10 @@ export default {
 
     if (pathname === '/api/puzzle-scores') {
       return handleApiRoute(request, env, getPuzzleScores, postPuzzleScores);
+    }
+
+    if (pathname === '/api/contact') {
+      return handleApiRoute(request, env, null, postContact);
     }
 
     const assetResponse = await env.ASSETS.fetch(request);
