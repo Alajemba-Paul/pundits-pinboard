@@ -80,12 +80,9 @@ export default function App() {
     return EXHIBITS.filter((e) => e.wing === storyboard.category);
   }, [storyboard]);
 
-  const soundEnabled = audioTrack !== 'off';
-
   useEffect(() => {
-    setRuidoEnabled(soundEnabled);
     setRuidoVolume(reducedMotion ? 0.45 : 0.62);
-  }, [soundEnabled, reducedMotion]);
+  }, [reducedMotion]);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -106,9 +103,11 @@ export default function App() {
 
   const toggleLight = useCallback(() => {
     setUserToggledLight(true);
-    playLightSwitch(soundEnabled);
+    unlockRuido();
+    setRuidoEnabled(true);
+    playLightSwitch(true);
     setLit((prev) => !prev);
-  }, [soundEnabled]);
+  }, []);
 
   useEffect(() => {
     if (lit || userToggledLight || reducedMotion) return;
@@ -152,7 +151,7 @@ export default function App() {
       if (isStoryboardStep) {
         playSelect();
       } else {
-        playPaperRustle(soundEnabled);
+        playPaperRustle(true);
       }
       setContactOpen(false);
       setBioOpen(false);
@@ -161,7 +160,7 @@ export default function App() {
       if (!keepStoryboard) setStoryboard(null);
       setFocusRequest((prev) => ({ target: exhibit.id, nonce: prev.nonce + 1 }));
     },
-    [soundEnabled],
+    [],
   );
 
   const dismissSpotlight = useCallback(() => {
@@ -198,16 +197,15 @@ export default function App() {
 
   const cycleAudioTrack = () => {
     const next = nextAudioTrack(audioTrack);
+    unlockRuido();
     if (next !== 'off') {
-      unlockRuido();
       if (audioTrack === 'off') {
-        setRuidoEnabled(true);
         playToggle();
       } else {
         playSelect();
       }
     } else {
-      setRuidoEnabled(false);
+      playSelect();
     }
     setAudioTrack(next);
   };
@@ -231,7 +229,7 @@ export default function App() {
               onSelectExhibit={(ex) => openExhibit(ex, false)}
               onToggleLight={toggleLight}
               onOpenPuzzle={() => {
-                playPaperRustle(soundEnabled);
+                playPaperRustle(true);
                 setSelectedExhibit(null);
                 setStoryboard(null);
                 setBioOpen(false);
@@ -239,7 +237,7 @@ export default function App() {
                 setPuzzleOpen(true);
               }}
               onOpenContact={() => {
-                playPaperRustle(soundEnabled);
+                playPaperRustle(true);
                 setSelectedExhibit(null);
                 setStoryboard(null);
                 setBioOpen(false);
@@ -247,7 +245,7 @@ export default function App() {
                 setContactOpen(true);
               }}
               onOpenBio={() => {
-                playPaperRustle(soundEnabled);
+                playPaperRustle(true);
                 setSelectedExhibit(null);
                 setStoryboard(null);
                 setContactOpen(false);
@@ -260,7 +258,7 @@ export default function App() {
           ) : (
             <ListView
               onSelectExhibit={(ex) => {
-                playPaperRustle(soundEnabled);
+                playPaperRustle(true);
                 setSelectedExhibit(ex);
               }}
               onToast={showToast}
@@ -313,7 +311,7 @@ export default function App() {
                         setStoryboard(null);
                         setContactOpen(false);
                         setPuzzleOpen(false);
-                        playPaperRustle(soundEnabled);
+                        playPaperRustle(true);
                         setBioOpen(true);
                       }}
                       className="menu-item-hover flex w-full items-center justify-between px-3 py-2 text-left text-[#4ADE80]"
@@ -376,7 +374,7 @@ export default function App() {
                             .getElementById('dossier-contact')
                             ?.scrollIntoView({ behavior: 'smooth' });
                         } else {
-                          playPaperRustle(soundEnabled);
+                          playPaperRustle(true);
                           setSelectedExhibit(null);
                           setStoryboard(null);
                           setContactOpen(true);
@@ -396,7 +394,7 @@ export default function App() {
                         setStoryboard(null);
                         setBioOpen(false);
                         setContactOpen(false);
-                        playPaperRustle(soundEnabled);
+                        playPaperRustle(true);
                         setPuzzleOpen(true);
                       }}
                       className="menu-item-hover flex w-full items-center justify-between px-3 py-2 text-left text-[#4ADE80]"
@@ -456,7 +454,7 @@ export default function App() {
           {selectedExhibit && (
             <AsciiTerminal
               exhibit={selectedExhibit}
-              soundEnabled={soundEnabled}
+              soundEnabled={true}
               storyboardActive={storyboard !== null}
               onTypingChange={setIsTyping}
               onClose={dismissSpotlight}
@@ -500,7 +498,7 @@ export default function App() {
 
           <BioTerminal
             open={bioOpen}
-            soundEnabled={soundEnabled}
+            soundEnabled={true}
             onTypingChange={setIsTyping}
             onClose={() => {
               playMenuClose();

@@ -13,6 +13,7 @@ import {
   start,
   stopAll,
   unlock,
+  type Cue,
   type CueName,
   type Emphasis,
   type Handle,
@@ -215,10 +216,10 @@ export const noirTheme = defineTheme({
 
 const DEFAULT_VOLUME = 0.62;
 
-// Initialize theme and default-muted state (mirrors audioTrack === 'off').
+// Initialize theme and default-enabled state (independent of ambient music).
 setTheme(noirTheme);
 setVolume(DEFAULT_VOLUME);
-setEnabled(false);
+setEnabled(true);
 
 function canPlay(): boolean {
   if (typeof window === 'undefined') return false;
@@ -226,12 +227,12 @@ function canPlay(): boolean {
   return true;
 }
 
-function fire(cue: CueName, options?: PlayOptions): Handle {
+function fire(cue: CueName | Cue, options?: PlayOptions): Handle {
   if (!canPlay()) return NOOP_HANDLE;
   return play(cue, options);
 }
 
-/** Sync Ruido enablement with the app's ambient audio toggle (OFF disables all SFX). */
+/** Sync Ruido enablement (explicit SFX mute control; independent of ambient music). */
 export function setRuidoEnabled(enabled: boolean): void {
   setEnabled(enabled);
 }
@@ -241,7 +242,7 @@ export function setRuidoVolume(volume: number): void {
   setVolume(volume);
 }
 
-/** Wake the Web Audio context synchronously inside a user gesture (e.g. audio button). */
+/** Wake the Web Audio context synchronously inside a user gesture (e.g. pull chain). */
 export function unlockRuido(): void {
   if (typeof window === 'undefined') return;
   void unlock().catch(() => {});
@@ -254,12 +255,12 @@ export function stopRuidoAll(): void {
 
 /** Overhead pull-chain click / tungsten light switch. */
 export function playPullChain(): void {
-  fire('chainYank', { emphasis: 'normal' });
+  fire(chainYank, { emphasis: 'normal' });
 }
 
 /** Pinned dossier / paper lift / opening an exhibit from the board. */
 export function playPaperLift(): void {
-  fire('paperLift', { emphasis: 'normal' });
+  fire(paperLift, { emphasis: 'normal' });
 }
 
 /** Opening a menu, drawer, lightbox, or terminal panel. */
@@ -274,7 +275,7 @@ export function playMenuClose(): void {
 
 /** Soft, heavily throttled mechanical typewriter tick for CRT text reveals. */
 export function playTypeTick(): void {
-  fire('crtTick', { emphasis: 'subtle', volume: 0.72 });
+  fire(crtTick, { emphasis: 'subtle', volume: 0.72 });
 }
 
 /** Discrete light button / link tap. */

@@ -7,7 +7,6 @@ import {
   playPaperLift,
   playPullChain,
   playTypeTick,
-  setRuidoEnabled,
   stopRuidoAll,
 } from './ruidoSfx';
 
@@ -122,7 +121,6 @@ export function setAudioState(
   activeTrack = track;
   duckedState = ducked;
   if (onMissingTrack) missingTrackHandler = onMissingTrack;
-  setRuidoEnabled(track !== 'off');
 
   if (typeof window === 'undefined') return;
 
@@ -179,24 +177,20 @@ export function setAudioState(
 
 export function stopAudio(): void {
   activeTrack = 'off';
-  setRuidoEnabled(false);
   pauseAll();
 }
 
-/** Crisp short pull-chain click (only when sound track is not OFF). */
-export function playLightSwitch(enabled: boolean): void {
-  if (!enabled) return;
+/** Crisp short pull-chain click (independent of ambient music state). */
+export function playLightSwitch(_enabled?: boolean): void {
   playPullChain();
 }
 
-/** Gentle paper rustle when lifting a pinned dossier. */
-export function playPaperRustle(enabled: boolean): void {
-  if (!enabled) return;
+/** Gentle paper rustle when lifting a pinned dossier (independent of ambient music state). */
+export function playPaperRustle(_enabled?: boolean): void {
   playPaperLift();
 }
 
-/** Soft, throttled mechanical typewriter tick during CRT reveal. */
-export function playKeyTick(enabled: boolean): void {
-  if (!enabled) return;
+/** Soft, throttled mechanical typewriter tick during CRT reveal (independent of ambient music state). */
+export function playKeyTick(_enabled?: boolean): void {
   playTypeTick();
 }
