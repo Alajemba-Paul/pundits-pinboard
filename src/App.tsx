@@ -81,7 +81,7 @@ export default function App() {
   }, [storyboard]);
 
   useEffect(() => {
-    setRuidoVolume(reducedMotion ? 0.45 : 0.62);
+    setRuidoVolume(reducedMotion ? 0.72 : 0.95);
   }, [reducedMotion]);
 
   const showToast = useCallback((message: string) => {

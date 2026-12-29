@@ -36,18 +36,18 @@ const NOOP_HANDLE: Handle = Object.freeze({
  * - crtTick:   very short mechanical typewriter tick, heavily rate-limited
  */
 const chainYank = defineCue({
-  gain: 0.72,
+  gain: 0.95,
   minInterval: 0.09,
   vary: { pitch: 0.03, level: 0.08 },
   layers: [
-    ...click(1650, { q: 3.5, decay: 0.012, peak: 0.14 }),
-    knock(195, { decay: 0.032, peak: 0.2 }),
-    thud(125, { decay: 0.045, peak: 0.16, offset: 0.012 }),
+    ...click(1650, { q: 3.5, decay: 0.012, peak: 0.28 }),
+    knock(195, { decay: 0.032, peak: 0.36 }),
+    thud(125, { decay: 0.045, peak: 0.26, offset: 0.012 }),
     struck({
       frequency: 620,
       material: 'metal',
       decay: 0.042,
-      peak: 0.045,
+      peak: 0.1,
       hardness: 1100,
       contact: 0.04,
       offset: 0.004,
@@ -56,7 +56,7 @@ const chainYank = defineCue({
 });
 
 const paperLift = defineCue({
-  gain: 0.68,
+  gain: 0.95,
   minInterval: 0.06,
   vary: { pitch: 0.05, level: 0.1 },
   layers: [
@@ -67,7 +67,7 @@ const paperLift = defineCue({
       q: 1.5,
       attack: 0.012,
       decay: 0.095,
-      peak: 0.15,
+      peak: 0.32,
       glideTo: 920,
       glideTime: 0.1,
     }),
@@ -75,13 +75,13 @@ const paperLift = defineCue({
       color: 'brown',
       attack: 0.008,
       decay: 0.075,
-      peak: 0.09,
+      peak: 0.2,
     }),
     struck({
       frequency: 260,
       material: 'wood',
       decay: 0.05,
-      peak: 0.055,
+      peak: 0.1,
       hardness: 650,
       contact: 0.06,
     }),
@@ -89,12 +89,12 @@ const paperLift = defineCue({
 });
 
 const crtTick = defineCue({
-  gain: 0.42,
+  gain: 0.68,
   minInterval: 0.048,
   vary: { pitch: 0.07, level: 0.18 },
   layers: [
-    tick(1850, { q: 2.6, decay: 0.0045, peak: 0.11 }),
-    knock(185, { decay: 0.016, peak: 0.12 }),
+    tick(1850, { q: 2.6, decay: 0.0045, peak: 0.18 }),
+    knock(185, { decay: 0.016, peak: 0.2 }),
   ],
 });
 
@@ -104,7 +104,7 @@ const crtTick = defineCue({
 export const noirTheme = defineTheme({
   name: 'noir',
   extends: wood,
-  gain: 0.56,
+  gain: 0.92,
   room: 0.48,
   space: reverb({
     decay: 0.34,
@@ -214,7 +214,7 @@ export const noirTheme = defineTheme({
   },
 });
 
-const DEFAULT_VOLUME = 0.62;
+const DEFAULT_VOLUME = 0.9;
 
 // Initialize theme and default-enabled state (independent of ambient music).
 setTheme(noirTheme);
@@ -275,7 +275,7 @@ export function playMenuClose(): void {
 
 /** Soft, heavily throttled mechanical typewriter tick for CRT text reveals. */
 export function playTypeTick(): void {
-  fire(crtTick, { emphasis: 'subtle', volume: 0.72 });
+  fire(crtTick, { emphasis: 'subtle', volume: 0.9 });
 }
 
 /** Discrete light button / link tap. */
