@@ -123,7 +123,7 @@ export const IDENTITY = {
     "Software engineer & Web3 builder. Led a 400+ campus blockchain club, a 30,000+ student union, and Owerri's biggest sports radio show.",
   proofChips: ['B.Tech Software Engineering, FUTO', 'Injective', 'Hot 99.5 FM'],
   location: 'Owerri, Imo State, Nigeria',
-  email: 'paulthepundit@gmail.com',
+  email: 'contact@alajembapaul.cv',
   portrait: '/media/paul-portrait.webp',
   epigraphs: [
     "Own your actions because any legacy that isn't tied to a name is bound to die.",
@@ -518,8 +518,8 @@ export const SOCIAL_LINKS: SocialLink[] = [
   {
     id: 'email',
     label: 'Email',
-    handle: 'paulthepundit@gmail.com',
-    url: 'mailto:paulthepundit@gmail.com',
+    handle: 'contact@alajembapaul.cv',
+    url: 'mailto:contact@alajembapaul.cv',
     kind: 'email',
   },
   {
