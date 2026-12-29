@@ -1,22 +1,43 @@
-import { useEffect } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowUpRight, Check, Copy } from 'lucide-react';
+import { sound } from '@anaarsonist/ruido/react';
 import { IDENTITY, SOCIAL_LINKS } from '../data/museumData';
+import { playError, playSuccess } from '../utils/ruidoSfx';
 import { SocialMedallion } from './SocialMedallions';
 
 interface ContactDrawerProps {
   open: boolean;
   onClose: () => void;
+  onToast?: (message: string) => void;
 }
 
-export function ContactDrawer({ open, onClose }: ContactDrawerProps) {
+export function ContactDrawer({ open, onClose, onToast }: ContactDrawerProps) {
+  const [copiedEmail, setCopiedEmail] = useState(false);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setCopiedEmail(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+
+  const handleCopyEmail = async (email: string) => {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopiedEmail(true);
+      playSuccess('subtle');
+      onToast?.('Email copied to clipboard.');
+      window.setTimeout(() => setCopiedEmail(false), 1800);
+    } catch {
+      playError('subtle');
+      onToast?.('Could not copy email.');
+    }
+  };
 
   if (!open) return null;
 
@@ -55,12 +76,13 @@ export function ContactDrawer({ open, onClose }: ContactDrawerProps) {
             {SOCIAL_LINKS.map((social) => {
               const isEmail = social.kind === 'email';
               return (
-                <li key={social.id}>
+                <li key={social.id} className="flex items-stretch gap-1.5">
                   <a
                     href={social.url}
                     target={isEmail ? undefined : '_blank'}
                     rel={isEmail ? undefined : 'noreferrer'}
-                    className="ctrl-press flex items-center justify-between rounded-[2px] border border-[rgba(74,222,128,0.18)] px-3 py-2 hover:bg-[rgba(74,222,128,0.08)]"
+                    {...sound({ cue: 'tap', emphasis: 'subtle', volume: 0.65 })}
+                    className="ctrl-press flex min-w-0 flex-1 items-center justify-between rounded-[2px] border border-[rgba(74,222,128,0.18)] px-3 py-2 hover:bg-[rgba(74,222,128,0.08)]"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <SocialMedallion kind={social.kind} />
@@ -75,6 +97,21 @@ export function ContactDrawer({ open, onClose }: ContactDrawerProps) {
                     </span>
                     <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#4ADE80]" strokeWidth={1.6} />
                   </a>
+                  {isEmail && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyEmail(social.handle)}
+                      aria-label="Copy email address"
+                      title="Copy email"
+                      className="ctrl-press inline-flex shrink-0 items-center justify-center rounded-[2px] border border-[rgba(74,222,128,0.18)] px-2.5 text-[#4ADE80] hover:bg-[rgba(74,222,128,0.08)]"
+                    >
+                      {copiedEmail ? (
+                        <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      )}
+                    </button>
+                  )}
                 </li>
               );
             })}

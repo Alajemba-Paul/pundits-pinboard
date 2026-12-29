@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { Volume2, VolumeX } from 'lucide-react';
+import { useBind } from '@anaarsonist/ruido/react';
 import {
   EXHIBITS,
   IDENTITY,
@@ -17,6 +18,15 @@ import { ListView } from './components/ListView';
 import { PullChain } from './components/PullChain';
 import { Toast } from './components/Toast';
 import { usePrefersReducedMotion } from './hooks/usePreferences';
+import {
+  playMenuClose,
+  playMenuOpen,
+  playSelect,
+  playToggle,
+  setRuidoEnabled,
+  setRuidoVolume,
+  unlockRuido,
+} from './utils/ruidoSfx';
 import {
   getAudioTrackLabel,
   nextAudioTrack,
@@ -35,6 +45,7 @@ const STORYBOARD_MENU: { id: ExhibitCategory; label: string }[] = [
 ];
 
 export default function App() {
+  useBind();
   const reducedMotion = usePrefersReducedMotion();
 
   const [lit, setLit] = useState(() => reducedMotion);
@@ -70,6 +81,11 @@ export default function App() {
   }, [storyboard]);
 
   const soundEnabled = audioTrack !== 'off';
+
+  useEffect(() => {
+    setRuidoEnabled(soundEnabled);
+    setRuidoVolume(reducedMotion ? 0.45 : 0.62);
+  }, [soundEnabled, reducedMotion]);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -113,11 +129,15 @@ export default function App() {
     if (!menuOpen) return;
     const onPointer = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        playMenuClose();
         setMenuOpen(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        playMenuClose();
+        setMenuOpen(false);
+      }
     };
     window.addEventListener('mousedown', onPointer);
     window.addEventListener('keydown', onKey);
@@ -128,8 +148,12 @@ export default function App() {
   }, [menuOpen]);
 
   const openExhibit = useCallback(
-    (exhibit: Exhibit, keepStoryboard = false) => {
-      playPaperRustle(soundEnabled);
+    (exhibit: Exhibit, keepStoryboard = false, isStoryboardStep = false) => {
+      if (isStoryboardStep) {
+        playSelect();
+      } else {
+        playPaperRustle(soundEnabled);
+      }
       setContactOpen(false);
       setBioOpen(false);
       setPuzzleOpen(false);
@@ -141,6 +165,7 @@ export default function App() {
   );
 
   const dismissSpotlight = useCallback(() => {
+    playMenuClose();
     setSelectedExhibit(null);
     setStoryboard(null);
     setIsTyping(false);
@@ -153,6 +178,7 @@ export default function App() {
     setPuzzleOpen(false);
     setContactOpen(false);
     if (viewMode === 'dossier') {
+      playSelect();
       document.getElementById(`dossier-${category}`)?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
@@ -167,11 +193,23 @@ export default function App() {
     const nextIdx =
       (storyboard.index + delta + storyboardItems.length) % storyboardItems.length;
     setStoryboard({ ...storyboard, index: nextIdx });
-    openExhibit(storyboardItems[nextIdx], true);
+    openExhibit(storyboardItems[nextIdx], true, true);
   };
 
   const cycleAudioTrack = () => {
-    setAudioTrack((prev) => nextAudioTrack(prev));
+    const next = nextAudioTrack(audioTrack);
+    if (next !== 'off') {
+      unlockRuido();
+      if (audioTrack === 'off') {
+        setRuidoEnabled(true);
+        playToggle();
+      } else {
+        playSelect();
+      }
+    } else {
+      setRuidoEnabled(false);
+    }
+    setAudioTrack(next);
   };
 
   const trackLabel = getAudioTrackLabel(audioTrack);
@@ -221,7 +259,10 @@ export default function App() {
             />
           ) : (
             <ListView
-              onSelectExhibit={(ex) => setSelectedExhibit(ex)}
+              onSelectExhibit={(ex) => {
+                playPaperRustle(soundEnabled);
+                setSelectedExhibit(ex);
+              }}
               onToast={showToast}
             />
           )}
@@ -238,7 +279,13 @@ export default function App() {
             <div ref={menuRef} className="pointer-events-auto relative">
               <button
                 type="button"
-                onClick={() => setMenuOpen((o) => !o)}
+                onClick={() => {
+                  setMenuOpen((o) => {
+                    if (o) playMenuClose();
+                    else playMenuOpen();
+                    return !o;
+                  });
+                }}
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 className="ctrl-press inline-flex min-h-[36px] items-center rounded-[2px] border border-[rgba(244,239,230,0.22)] bg-[#0A0908]/95 px-3 py-1.5 font-mono text-[11px] font-medium tracking-[0.06em] text-[#F4EFE6]"
@@ -299,6 +346,7 @@ export default function App() {
                         setContactOpen(false);
                         setBioOpen(false);
                         setPuzzleOpen(false);
+                        playSelect();
                         if (viewMode === 'dossier') {
                           document
                             .getElementById('dossier-guestbook')
@@ -323,10 +371,12 @@ export default function App() {
                         setBioOpen(false);
                         setPuzzleOpen(false);
                         if (viewMode === 'dossier') {
+                          playSelect();
                           document
                             .getElementById('dossier-contact')
                             ?.scrollIntoView({ behavior: 'smooth' });
                         } else {
+                          playPaperRustle(soundEnabled);
                           setSelectedExhibit(null);
                           setStoryboard(null);
                           setContactOpen(true);
@@ -346,6 +396,7 @@ export default function App() {
                         setStoryboard(null);
                         setBioOpen(false);
                         setContactOpen(false);
+                        playPaperRustle(soundEnabled);
                         setPuzzleOpen(true);
                       }}
                       className="menu-item-hover flex w-full items-center justify-between px-3 py-2 text-left text-[#4ADE80]"
@@ -366,6 +417,7 @@ export default function App() {
                         setBioOpen(false);
                         setPuzzleOpen(false);
                         setContactOpen(false);
+                        playToggle();
                         setViewMode((m) => (m === 'board' ? 'dossier' : 'board'));
                       }}
                       className="menu-item-hover flex w-full items-center justify-between px-3 py-2 text-left text-[#86EFAC]"
@@ -408,7 +460,10 @@ export default function App() {
               storyboardActive={storyboard !== null}
               onTypingChange={setIsTyping}
               onClose={dismissSpotlight}
-              onOpenLightbox={(src, caption) => setLightbox({ src, caption })}
+              onOpenLightbox={(src, caption) => {
+                playMenuOpen();
+                setLightbox({ src, caption });
+              }}
             />
           )}
 
@@ -447,21 +502,37 @@ export default function App() {
             open={bioOpen}
             soundEnabled={soundEnabled}
             onTypingChange={setIsTyping}
-            onClose={() => setBioOpen(false)}
+            onClose={() => {
+              playMenuClose();
+              setBioOpen(false);
+            }}
           />
 
           <EvidencePuzzle
             open={puzzleOpen}
-            onClose={() => setPuzzleOpen(false)}
+            onClose={() => {
+              playMenuClose();
+              setPuzzleOpen(false);
+            }}
             onToast={showToast}
           />
 
           <ContactDrawer
             open={contactOpen}
-            onClose={() => setContactOpen(false)}
+            onClose={() => {
+              playMenuClose();
+              setContactOpen(false);
+            }}
+            onToast={showToast}
           />
 
-          <Lightbox image={lightbox} onClose={() => setLightbox(null)} />
+          <Lightbox
+            image={lightbox}
+            onClose={() => {
+              playMenuClose();
+              setLightbox(null);
+            }}
+          />
           <Toast message={toastMessage} />
         </div>
 

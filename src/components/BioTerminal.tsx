@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { BIO_PARAGRAPHS } from '../data/museumData';
 import { usePrefersReducedMotion } from '../hooks/usePreferences';
+import { playNotify } from '../utils/ruidoSfx';
 import { playKeyTick } from '../utils/soundEffects';
 
 interface BioTerminalProps {
@@ -113,6 +114,7 @@ export function BioTerminal({
       }
       setTypedChars(totalChars);
       onTypingChange?.(false);
+      playNotify();
     }
   };
 

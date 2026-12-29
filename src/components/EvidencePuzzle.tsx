@@ -1,10 +1,21 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Loader2, RotateCcw } from 'lucide-react';
+import type { Handle } from '@anaarsonist/ruido';
+import { sound } from '@anaarsonist/ruido/react';
 import {
   FALLBACK_PUZZLE_SCORES,
   IDENTITY,
   type PuzzleScore,
 } from '../data/museumData';
+import {
+  playError,
+  playMenuClose,
+  playSelect,
+  playSuccess,
+  playTap,
+  playWarning,
+  startLoading,
+} from '../utils/ruidoSfx';
 
 interface EvidencePuzzleProps {
   open: boolean;
@@ -92,6 +103,13 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
   const startedAtEpochRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
+  const solvedPlayedRef = useRef(false);
+  const loadingHandleRef = useRef<Handle | null>(null);
+
+  const releaseLoading = () => {
+    loadingHandleRef.current?.release();
+    loadingHandleRef.current = null;
+  };
 
   const stopTimer = () => {
     if (timerRef.current !== null) {
@@ -121,12 +139,18 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
     setIsSolved(true);
     setSelectedIdx(null);
     setDragIdx(null);
+    if (!solvedPlayedRef.current) {
+      solvedPlayedRef.current = true;
+      playSuccess('strong');
+    }
   };
 
   useEffect(() => {
     if (!open) return;
     stopTimer();
     clearWrongPulse();
+    releaseLoading();
+    solvedPlayedRef.current = false;
     startMsRef.current = null;
     startedAtEpochRef.current = null;
     setTiles(createShuffledTiles());
@@ -164,6 +188,7 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
       active = false;
       stopTimer();
       clearWrongPulse();
+      releaseLoading();
     };
   }, [open]);
 
@@ -214,8 +239,11 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
   };
 
   const handleReset = () => {
+    playTap();
     stopTimer();
     clearWrongPulse();
+    releaseLoading();
+    solvedPlayedRef.current = false;
     startMsRef.current = null;
     startedAtEpochRef.current = null;
     setTiles(createShuffledTiles());
@@ -234,6 +262,7 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
 
   const handleGiveUp = () => {
     if (isRevealed) return;
+    playMenuClose();
     stopTimer();
     clearWrongPulse();
     setTiles(Array.from({ length: TOTAL }, (_, i) => i));
@@ -256,6 +285,7 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
       return;
     }
 
+    playWarning();
     clearWrongPulse();
     setWrongTiles(new Set(misplaced));
     setVerifyMsg(
@@ -272,6 +302,7 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
 
   const swapTiles = (a: number, b: number) => {
     if (isRevealed || a === b) return;
+    playSelect();
     ensureStarted();
     setVerifyMsg(null);
     setWrongTiles(new Set());
@@ -302,65 +333,75 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
     if (solvedMs === null) return;
     const cleanName = name.trim().slice(0, 40);
     if (!cleanName) {
+      playError('subtle');
       setErrorMsg('Enter your name (max 40 chars).');
       return;
     }
 
     setSubmitting(true);
     setErrorMsg(null);
+    releaseLoading();
+    loadingHandleRef.current = startLoading();
 
-    if (!usingLocal) {
-      try {
-        const res = await fetch('/api/puzzle-scores', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: cleanName,
-            solve_ms: solvedMs,
-            ...(startedAtEpochRef.current ? { started_at: startedAtEpochRef.current } : {}),
-          }),
-        });
-        const payload = (await res.json().catch(() => ({}))) as {
-          score?: PuzzleScore;
-          personal_best?: boolean;
-          error?: string;
-        };
-        if (res.ok && payload.score) {
-          setScores((prev) => mergeBestScores([...prev, payload.score!]));
-          setSubmitted(true);
-          setName('');
-          onToast(
-            payload.personal_best === false
-              ? 'Faster personal best already on board.'
-              : 'New personal best recorded.',
-          );
-          setSubmitting(false);
-          return;
+    try {
+      if (!usingLocal) {
+        try {
+          const res = await fetch('/api/puzzle-scores', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: cleanName,
+              solve_ms: solvedMs,
+              ...(startedAtEpochRef.current ? { started_at: startedAtEpochRef.current } : {}),
+            }),
+          });
+          const payload = (await res.json().catch(() => ({}))) as {
+            score?: PuzzleScore;
+            personal_best?: boolean;
+            error?: string;
+          };
+          if (res.ok && payload.score) {
+            setScores((prev) => mergeBestScores([...prev, payload.score!]));
+            setSubmitted(true);
+            setName('');
+            playSuccess('strong');
+            onToast(
+              payload.personal_best === false
+                ? 'Faster personal best already on board.'
+                : 'New personal best recorded.',
+            );
+            setSubmitting(false);
+            return;
+          }
+          if (res.status !== 404 && res.status !== 503) {
+            playError('subtle');
+            setErrorMsg(payload.error ?? 'Could not save solve time.');
+            setSubmitting(false);
+            return;
+          }
+          setUsingLocal(true);
+        } catch {
+          setUsingLocal(true);
         }
-        if (res.status !== 404 && res.status !== 503) {
-          setErrorMsg(payload.error ?? 'Could not save solve time.');
-          setSubmitting(false);
-          return;
-        }
-        setUsingLocal(true);
-      } catch {
-        setUsingLocal(true);
       }
-    }
 
-    const entry: PuzzleScore = {
-      id: `local-${Date.now()}`,
-      name: cleanName,
-      solve_ms: solvedMs,
-      created_at: new Date().toISOString(),
-    };
-    const next = mergeBestScores([...scores, entry]);
-    setScores(next);
-    saveLocalScores(next);
-    setSubmitted(true);
-    setName('');
-    onToast('Saved locally (preview mode).');
-    setSubmitting(false);
+      const entry: PuzzleScore = {
+        id: `local-${Date.now()}`,
+        name: cleanName,
+        solve_ms: solvedMs,
+        created_at: new Date().toISOString(),
+      };
+      const next = mergeBestScores([...scores, entry]);
+      setScores(next);
+      saveLocalScores(next);
+      setSubmitted(true);
+      setName('');
+      playSuccess('strong');
+      onToast('Saved locally (preview mode).');
+      setSubmitting(false);
+    } finally {
+      releaseLoading();
+    }
   };
 
   return (
@@ -519,6 +560,7 @@ export function EvidencePuzzle({ open, onClose, onToast }: EvidencePuzzleProps) 
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
                     aria-label="Your name"
+                    {...sound({ cue: 'type', on: 'key', emphasis: 'subtle', volume: 0.5 })}
                     className="min-w-0 flex-1 rounded-[2px] border border-[rgba(74,222,128,0.3)] bg-[#030503] px-2 py-1 text-[16px] text-[#86EFAC] placeholder:text-[#22C55E]/45 focus:outline-none sm:text-[11px]"
                   />
                   <button

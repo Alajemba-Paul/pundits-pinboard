@@ -1,9 +1,17 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
+import type { Handle } from '@anaarsonist/ruido';
+import { sound } from '@anaarsonist/ruido/react';
 import {
   FALLBACK_GUESTBOOK_ENTRIES,
   type GuestbookEntry,
 } from '../data/museumData';
+import {
+  playError,
+  playSuccess,
+  playWarning,
+  startLoading,
+} from '../utils/ruidoSfx';
 
 const LOCAL_ENTRIES_KEY = 'ptp_pinboard_guestbook_entries_v1';
 const LOCAL_SIGNED_KEY = 'ptp_pinboard_guestbook_signed_v1';
@@ -60,6 +68,18 @@ export function GuestbookSheet({
   const [submitting, setSubmitting] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [signed, setSigned] = useState(false);
+  const loadingHandleRef = useRef<Handle | null>(null);
+
+  const releaseLoading = () => {
+    loadingHandleRef.current?.release();
+    loadingHandleRef.current = null;
+  };
+
+  useEffect(() => {
+    return () => {
+      releaseLoading();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -101,86 +121,98 @@ export function GuestbookSheet({
     const cleanName = name.trim().slice(0, 40);
     const cleanMessage = message.trim().slice(0, 140);
     if (!cleanName) {
+      playError('subtle');
       setStatusError('Enter your name (max 40 characters).');
       return;
     }
 
     setSubmitting(true);
     setStatusError(null);
+    releaseLoading();
+    loadingHandleRef.current = startLoading();
 
-    if (!usingLocal) {
+    try {
+      if (!usingLocal) {
+        try {
+          const res = await fetch('/api/guestbook', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: cleanName, message: cleanMessage }),
+          });
+
+          const payload = (await res.json().catch(() => ({}))) as {
+            entry?: GuestbookEntry;
+            error?: string;
+          };
+
+          if (res.status === 409) {
+            playWarning();
+            setStatusError('You already signed this sheet.');
+            setSigned(true);
+            setSubmitting(false);
+            return;
+          }
+
+          if (res.ok && payload.entry) {
+            setEntries((prev) => [payload.entry as GuestbookEntry, ...prev]);
+            setName('');
+            setMessage('');
+            setSigned(true);
+            playSuccess('strong');
+            onToast?.('Signature added to the sheet.');
+            setSubmitting(false);
+            return;
+          }
+
+          if (res.status !== 404 && res.status !== 503) {
+            playError('subtle');
+            setStatusError(payload.error ?? 'Could not save signature.');
+            setSubmitting(false);
+            return;
+          }
+
+          setUsingLocal(true);
+        } catch {
+          setUsingLocal(true);
+        }
+      }
+
+      // Local preview fallback when Cloudflare D1 isn't bound yet.
       try {
-        const res = await fetch('/api/guestbook', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: cleanName, message: cleanMessage }),
-        });
-
-        const payload = (await res.json().catch(() => ({}))) as {
-          entry?: GuestbookEntry;
-          error?: string;
-        };
-
-        if (res.status === 409) {
+        if (window.localStorage.getItem(LOCAL_SIGNED_KEY) === '1') {
+          playWarning();
           setStatusError('You already signed this sheet.');
           setSigned(true);
           setSubmitting(false);
           return;
         }
-
-        if (res.ok && payload.entry) {
-          setEntries((prev) => [payload.entry as GuestbookEntry, ...prev]);
-          setName('');
-          setMessage('');
-          setSigned(true);
-          onToast?.('Signature added to the sheet.');
-          setSubmitting(false);
-          return;
-        }
-
-        if (res.status !== 404 && res.status !== 503) {
-          setStatusError(payload.error ?? 'Could not save signature.');
-          setSubmitting(false);
-          return;
-        }
-
-        setUsingLocal(true);
       } catch {
-        setUsingLocal(true);
+        // ignore
       }
-    }
 
-    // Local preview fallback when Cloudflare D1 isn't bound yet.
-    try {
-      if (window.localStorage.getItem(LOCAL_SIGNED_KEY) === '1') {
-        setStatusError('You already signed this sheet.');
-        setSigned(true);
-        setSubmitting(false);
-        return;
+      const entry: GuestbookEntry = {
+        id: `local-${Date.now()}`,
+        name: cleanName,
+        message: cleanMessage,
+        created_at: new Date().toISOString(),
+      };
+      const next = [entry, ...entries.filter((item) => item.id !== 'seed-1')];
+      setEntries(next.length > 0 ? next : [entry]);
+      saveLocalEntries(next);
+      try {
+        window.localStorage.setItem(LOCAL_SIGNED_KEY, '1');
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
+      setName('');
+      setMessage('');
+      setSigned(true);
+      playSuccess('strong');
+      onToast?.('Saved locally (preview mode).');
+      setSubmitting(false);
+    } finally {
+      releaseLoading();
     }
-
-    const entry: GuestbookEntry = {
-      id: `local-${Date.now()}`,
-      name: cleanName,
-      message: cleanMessage,
-      created_at: new Date().toISOString(),
-    };
-    const next = [entry, ...entries.filter((item) => item.id !== 'seed-1')];
-    setEntries(next.length > 0 ? next : [entry]);
-    saveLocalEntries(next);
-    try {
-      window.localStorage.setItem(LOCAL_SIGNED_KEY, '1');
-    } catch {
-      // ignore
-    }
-    setName('');
-    setMessage('');
-    setSigned(true);
-    onToast?.('Saved locally (preview mode).');
-    setSubmitting(false);
   }
 
   const isPin = variant === 'pin';
@@ -270,6 +302,7 @@ export function GuestbookSheet({
             placeholder="Your name"
             aria-label="Your name"
             disabled={submitting}
+            {...sound({ cue: 'type', on: 'key', emphasis: 'subtle', volume: 0.5 })}
             className="min-w-0 flex-1 rounded-[4px] border border-[#1B140E]/20 bg-[#FAF6F0] px-2 py-1 text-[16px] leading-tight text-[#1B140E] placeholder:text-[#7A6B5A] focus:border-[#1B140E]/50 focus:outline-none sm:text-[11px]"
           />
           <button
@@ -297,6 +330,7 @@ export function GuestbookSheet({
           placeholder="Short note (optional)"
           aria-label="Short note (optional)"
           disabled={submitting}
+          {...sound({ cue: 'type', on: 'key', emphasis: 'subtle', volume: 0.45 })}
           className="mt-1.5 w-full rounded-[4px] border border-[#1B140E]/15 bg-[#FAF6F0] px-2 py-1 text-[16px] leading-tight text-[#1B140E] placeholder:text-[#7A6B5A] focus:border-[#1B140E]/45 focus:outline-none sm:text-[11px]"
         />
         {statusError && (

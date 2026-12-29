@@ -1,10 +1,24 @@
+import { useEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
+import { playNotify } from '../utils/ruidoSfx';
 
 interface ToastProps {
   message: string | null;
 }
 
 export function Toast({ message }: ToastProps) {
+  const lastMessageRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!message) {
+      lastMessageRef.current = null;
+      return;
+    }
+    if (lastMessageRef.current === message) return;
+    lastMessageRef.current = message;
+    playNotify(0.08);
+  }, [message]);
+
   if (!message) return null;
 
   return (

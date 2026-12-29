@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
+import { sound } from '@anaarsonist/ruido/react';
 import {
   EXHIBITS,
   IDENTITY,
@@ -291,6 +292,7 @@ export function ListView({ onSelectExhibit, onToast }: ListViewProps) {
                     href={social.url}
                     target={isEmail ? undefined : '_blank'}
                     rel={isEmail ? undefined : 'noreferrer'}
+                    {...sound({ cue: 'tap', emphasis: 'subtle', volume: 0.65 })}
                     className="ctrl-press flex items-center justify-between rounded-[2px] border border-[rgba(244,239,230,0.08)] px-3 py-2 hover:border-[rgba(74,222,128,0.35)]"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">

@@ -11,6 +11,7 @@ import {
 import { ArrowUpRight } from 'lucide-react';
 import { type Exhibit } from '../data/museumData';
 import { usePrefersReducedMotion } from '../hooks/usePreferences';
+import { playNotify } from '../utils/ruidoSfx';
 import { playKeyTick } from '../utils/soundEffects';
 
 const WireframeObject = lazy(() => import('./WireframeObject'));
@@ -301,6 +302,7 @@ export function AsciiTerminal({
       }
       setTypedChars(totalChars);
       onTypingChange?.(false);
+      playNotify();
     }
   };
 
